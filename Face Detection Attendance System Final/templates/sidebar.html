@@ -1,0 +1,58 @@
+<div class="sidebar d-flex flex-column flex-shrink-0 p-3 text-white" id="sidebarMenu">
+    <a href="{{ url_for('dashboard.index') }}" class="d-flex align-items-center mb-3 text-white text-decoration-none">
+        <i class="bi bi-camera-video-fill me-2 fs-4"></i>
+        <span class="fs-6 fw-bold">Face Attendance</span>
+    </a>
+    <hr>
+    <ul class="nav nav-pills flex-column mb-auto">
+        <li class="nav-item">
+            <a href="{{ url_for('dashboard.index') }}" class="nav-link text-white {% if request.endpoint and 'dashboard' in request.endpoint %}active{% endif %}">
+                <i class="bi bi-speedometer2 me-2"></i> Dashboard
+            </a>
+        </li>
+        <li>
+            <a href="{{ url_for('students.list_students') }}" class="nav-link text-white {% if request.endpoint and 'students' in request.endpoint and 'capture' not in request.endpoint and 'register' not in request.endpoint and 'edit' not in request.endpoint and 'bulk' not in request.endpoint %}active{% endif %}">
+                <i class="bi bi-people-fill me-2"></i> Students
+            </a>
+        </li>
+        <li>
+            <a href="{{ url_for('students.register') }}" class="nav-link text-white {% if request.endpoint and 'register' in request.endpoint %}active{% endif %}">
+                <i class="bi bi-person-plus-fill me-2"></i> Add Student
+            </a>
+        </li>
+        <li>
+            <a href="{{ url_for('students.bulk_import') }}" class="nav-link text-white {% if request.endpoint and 'bulk' in request.endpoint %}active{% endif %}">
+                <i class="bi bi-upload me-2"></i> Bulk Import
+            </a>
+        </li>
+        <li>
+            <a href="{{ url_for('attendance.live') }}" class="nav-link text-white {% if request.endpoint and 'attendance.live' in request.endpoint %}active{% endif %}">
+                <i class="bi bi-webcam me-2"></i> Live Attendance
+            </a>
+        </li>
+        <li>
+            <a href="{{ url_for('attendance.records') }}" class="nav-link text-white {% if request.endpoint and 'attendance.records' in request.endpoint %}active{% endif %}">
+                <i class="bi bi-journal-check me-2"></i> Attendance Records
+            </a>
+        </li>
+        <li>
+            <a href="{{ url_for('schedules.manage') }}" class="nav-link text-white {% if request.endpoint and 'schedules' in request.endpoint %}active{% endif %}">
+                <i class="bi bi-calendar-event me-2"></i> Schedules
+            </a>
+        </li>
+        <li>
+            <a href="{{ url_for('reports.index') }}" class="nav-link text-white {% if request.endpoint and 'reports' in request.endpoint and 'audit' not in request.endpoint %}active{% endif %}">
+                <i class="bi bi-file-earmark-bar-graph me-2"></i> Reports
+            </a>
+        </li>
+        <li>
+            <a href="{{ url_for('reports.audit') }}" class="nav-link text-white {% if request.endpoint and 'audit' in request.endpoint %}active{% endif %}">
+                <i class="bi bi-clock-history me-2"></i> Audit Logs
+            </a>
+        </li>
+    </ul>
+    <hr>
+    <div class="text-center small text-white-50">
+        v1.0
+    </div>
+</div>

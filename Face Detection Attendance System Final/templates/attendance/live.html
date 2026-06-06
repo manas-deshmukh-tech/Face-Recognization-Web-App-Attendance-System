@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Live Attendance{% endblock %}
+{% block page_title %}Live Face Recognition{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="video-container bg-dark rounded-3 d-flex align-items-center justify-content-center" style="min-height: 480px;">
+                    <video id="liveVideo" width="100%" autoplay muted playsinline style="display:none;"></video>
+                    <canvas id="overlayCanvas" style="display:none; position:absolute; top:0; left:0;"></canvas>
+                    <div id="livePlaceholder" class="text-center text-white-50">
+                        <i class="bi bi-webcam display-1"></i>
+                        <p class="mt-2">Camera not started</p>
+                    </div>
+                </div>
+                <div class="mt-3 d-flex gap-2">
+                    <button id="startLiveCam" class="btn btn-primary">
+                        <i class="bi bi-camera-video"></i> Start Recognition
+                    </button>
+                    <button id="stopLiveCam" class="btn btn-danger" disabled>
+                        <i class="bi bi-stop-circle"></i> Stop
+                    </button>
+                    <select id="scheduleSelect" class="form-select form-select-sm w-auto">
+                        <option value="">No Schedule</option>
+                        {% for s in schedules %}
+                        <option value="{{ s.id }}">{{ s.subject }} - {{ s.start_time.strftime('%H:%M') }} to {{ s.end_time.strftime('%H:%M') }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <h6 class="fw-bold mb-3"><i class="bi bi-activity"></i> Recognition Log</h6>
+                <div id="recognitionLog" class="bg-light rounded-3 p-3" style="height: 480px; overflow-y: auto;">
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-clock-history display-4"></i>
+                        <p class="mt-2">Waiting for recognition...</p>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="d-flex justify-content-between">
+                        <span class="badge bg-success" id="presentCount">Present: 0</span>
+                        <span class="badge bg-warning text-dark" id="lateCount">Late: 0</span>
+                        <span class="badge bg-info" id="unknownCount">Unknown: 0</span>
+                        <span class="badge bg-secondary" id="markedCount">Marked: 0</span>
+                    </div>
+                    <div class="mt-2">
+                        <div class="progress" style="height: 6px;">
+                            <div id="recProgress" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const scheduleSelect = document.getElementById('scheduleSelect');
+const liveVideo = document.getElementById('liveVideo');
+const overlayCanvas = document.getElementById('overlayCanvas');
+const livePlaceholder = document.getElementById('livePlaceholder');
+const startBtn = document.getElementById('startLiveCam');
+const stopBtn = document.getElementById('stopLiveCam');
+const recognitionLog = document.getElementById('recognitionLog');
+const presentCount = document.getElementById('presentCount');
+const lateCount = document.getElementById('lateCount');
+const unknownCount = document.getElementById('unknownCount');
+const markedCount = document.getElementById('markedCount');
+const recProgress = document.getElementById('recProgress');
+
+let mediaStream = null;
+let isRunning = false;
+let isProcessing = false;
+let recognitionInterval = null;
+const recognizedStudents = new Set();
+const unknownFacesLogged = new Set();
+let unknownFaceCounter = 0;
+
+startBtn.addEventListener('click', async function() {
+    try {
+        const constraints = { video: { width: { ideal: 640 }, height: { ideal: 480 } } };
+        mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+        liveVideo.srcObject = mediaStream;
+        liveVideo.style.display = 'block';
+
+        function setupOverlay() {
+            if (liveVideo.videoWidth === 0 || liveVideo.videoHeight === 0) {
+                requestAnimationFrame(setupOverlay);
+                return;
+            }
+            overlayCanvas.width = liveVideo.videoWidth;
+            overlayCanvas.height = liveVideo.videoHeight;
+            overlayCanvas.style.display = 'block';
+            overlayCanvas.style.width = '100%';
+            overlayCanvas.style.height = '100%';
+        }
+        liveVideo.onloadedmetadata = setupOverlay;
+
+        livePlaceholder.style.display = 'none';
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        isRunning = true;
+
+        recognitionInterval = setInterval(captureAndRecognize, 2000);
+    } catch (err) {
+        alert('Camera access denied: ' + err.message);
+    }
+});
+
+stopBtn.addEventListener('click', function() {
+    stopRecognition();
+});
+
+function stopRecognition() {
+    if (recognitionInterval) {
+        clearInterval(recognitionInterval);
+        recognitionInterval = null;
+    }
+    if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+    }
+    liveVideo.style.display = 'none';
+    overlayCanvas.style.display = 'none';
+    livePlaceholder.style.display = 'block';
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    isRunning = false;
+}
+
+function captureAndRecognize() {
+    if (!isRunning || isProcessing) return;
+    isProcessing = true;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = liveVideo.videoWidth;
+    canvas.height = liveVideo.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(liveVideo, 0, 0);
+    const imageData = canvas.toDataURL('image/jpeg', 0.7);
+
+    const scheduleId = scheduleSelect.value;
+
+    fetch('/attendance/api/recognize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: imageData, schedule_id: scheduleId || null })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (!data.success) return;
+
+        const ctx2 = overlayCanvas.getContext('2d');
+        ctx2.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+        if (data.faces_detected > 0) {
+            data.results.forEach(result => {
+                const [top, right, bottom, left] = result.location;
+                const color = result.recognized ? '#28a745' : '#dc3545';
+                ctx2.strokeStyle = color;
+                ctx2.lineWidth = 3;
+                ctx2.strokeRect(left, top, right - left, bottom - top);
+
+                ctx2.fillStyle = color;
+                ctx2.font = 'bold 16px Arial';
+                const label = result.recognized
+                    ? result.name + ' (' + result.confidence + '%) - ' + result.status
+                    : 'Unknown';
+                ctx2.fillText(label, left, top - 8);
+
+                if (result.recognized) {
+                    if (!recognizedStudents.has(result.student_id)) {
+                        recognizedStudents.add(result.student_id);
+                        addLogEntry(result.name, result.status, result.confidence);
+                    }
+                }
+            });
+        }
+
+        updateStats(data);
+    })
+    .catch(function(err) {
+        console.error('Recognition error:', err);
+    })
+    .finally(function() {
+        isProcessing = false;
+    });
+}
+
+function addLogEntry(name, status, confidence) {
+    if (recognitionLog.querySelector('.text-center')) {
+        recognitionLog.innerHTML = '';
+    }
+
+    const time = new Date().toLocaleTimeString();
+    const statusClass = status === 'Present' ? 'success' : 'warning';
+    const statusIcon = status === 'Present' ? 'bi-check-circle' : 'bi-exclamation-triangle';
+
+    const entry = document.createElement('div');
+    entry.className = 'd-flex align-items-center mb-2 p-2 bg-white rounded shadow-sm';
+    entry.innerHTML =
+        '<i class="bi ' + statusIcon + ' text-' + statusClass + ' me-2 fs-5"></i>' +
+        '<div class="flex-grow-1">' +
+            '<small class="fw-bold d-block">' + name + '</small>' +
+            '<small class="text-muted">' + time + ' | ' + status + ' | ' + confidence + '%</small>' +
+        '</div>';
+    recognitionLog.insertBefore(entry, recognitionLog.firstChild);
+
+    while (recognitionLog.children.length > 50) {
+        recognitionLog.removeChild(recognitionLog.lastChild);
+    }
+}
+
+function updateStats(data) {
+    let presentCountVal = 0;
+    let lateCountVal = 0;
+    let unknownCountVal = 0;
+
+    if (data && data.results) {
+        data.results.forEach(function(r) {
+            if (!r.recognized) {
+                unknownCountVal++;
+            } else if (r.status === 'Late') {
+                lateCountVal++;
+            } else if (r.status === 'Present') {
+                presentCountVal++;
+            }
+        });
+    }
+
+    presentCount.textContent = 'Present: ' + recognizedStudents.size;
+    lateCount.textContent = 'Late: ' + lateCountVal;
+    unknownCount.textContent = 'Unknown: ' + unknownFaceCounter;
+    markedCount.textContent = 'Marked: ' + recognizedStudents.size;
+
+    const total = recognizedStudents.size + unknownFaceCounter;
+    const pct = total > 0 ? (recognizedStudents.size / total * 100) : 0;
+    recProgress.style.width = pct + '%';
+    recProgress.className = 'progress-bar progress-bar-striped' + (pct < 100 ? ' progress-bar-animated' : '');
+}
+
+window.addEventListener('beforeunload', function() {
+    stopRecognition();
+});
+</script>
+{% endblock %}

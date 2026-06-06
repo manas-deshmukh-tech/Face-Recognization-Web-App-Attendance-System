@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Attendance Reports{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label small">Date From</label>
+                <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Date To</label>
+                <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Student Search</label>
+                <input type="text" name="student" class="form-control" placeholder="ID or Name" value="{{ student_search }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Class</label>
+                <select name="class" class="form-select">
+                    <option value="">All Classes</option>
+                    {% for c in classes %}
+                    <option value="{{ c }}" {% if class_name == c %}selected{% endif %}>{{ c }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All Status</option>
+                    <option value="Present" {% if status_filter == 'Present' %}selected{% endif %}>Present</option>
+                    <option value="Late" {% if status_filter == 'Late' %}selected{% endif %}>Late</option>
+                    <option value="Absent" {% if status_filter == 'Absent' %}selected{% endif %}>Absent</option>
+                    <option value="Waiting" {% if status_filter == 'Waiting' %}selected{% endif %}>Waiting</option>
+                    <option value="Departed" {% if status_filter == 'Departed' %}selected{% endif %}>Departed</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i> Generate Report
+                </button>
+                <a href="{{ url_for('reports.index') }}" class="btn btn-outline-secondary">Reset</a>
+                {% if records %}
+                <a href="{{ url_for('reports.download_csv', date_from=date_from, date_to=date_to, student=student_search, class=class_name, status=status_filter) }}" class="btn btn-success">
+                    <i class="bi bi-download"></i> Download CSV
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if records %}
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-primary text-white">
+            <div class="card-body text-center">
+                <h4 class="mb-0">{{ stats.total }}</h4>
+                <small>Total Records</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-success text-white">
+            <div class="card-body text-center">
+                <h4 class="mb-0">{{ stats.present }}</h4>
+                <small>Present</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-warning text-dark">
+            <div class="card-body text-center">
+                <h4 class="mb-0">{{ stats.late }}</h4>
+                <small>Late</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-info text-white">
+            <div class="card-body text-center">
+                <h4 class="mb-0">{{ stats.left_early }}</h4>
+                <small>Left Early</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Name</th>
+                        <th>Date</th>
+                        <th>Check In</th>
+                        <th>Check Out</th>
+                        <th>Status</th>
+                        <th>Departure</th>
+                        <th>Confidence</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ r.student.student_id }}</span></td>
+                        <td>{{ r.student.full_name }}</td>
+                        <td>{{ r.date.strftime('%Y-%m-%d') }}</td>
+                        <td>{{ r.check_in_time.strftime('%H:%M:%S') if r.check_in_time else '-' }}</td>
+                        <td>{{ r.check_out_time.strftime('%H:%M:%S') if r.check_out_time else '-' }}</td>
+                        <td>
+                            {% if r.status == 'Present' %}
+                            <span class="badge bg-success">Present</span>
+                            {% elif r.status == 'Late' %}
+                            <span class="badge bg-warning text-dark">Late</span>
+                            {% elif r.status == 'Absent' %}
+                            <span class="badge bg-danger">Absent</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ r.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if r.departure_status == 'Left Early' %}
+                            <span class="badge bg-info">Left Early</span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ r.confidence_score }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

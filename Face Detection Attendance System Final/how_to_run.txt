@@ -1,0 +1,15 @@
+1. python -m venv .venv
+2. .venv\Scripts\activate
+3. pip install -r requirements.txt
+4. python app.py            # Flask web app at http://127.0.0.1:5000
+5. flask seed               # (optional) create admin user: admin / admin123
+
+# Or run the CLI attendance tool:
+   python attendance_system.py                        # live face recognition
+   python attendance_system.py --register "Name"      # register a new face
+   python attendance_system.py --report               # view attendance log
+   python attendance_system.py --list                 # list registered faces
+
+# Environment variables (optional):
+   $env:SECRET_KEY="your-secret"                      # session secret (auto-warn fallback)
+   $env:SESSION_COOKIE_SECURE="True"                  # HTTPS-only cookies (default False)

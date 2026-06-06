@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Attendance Log - {{ student.full_name }}{% endblock %}
+{% block page_title %}Attendance History: {{ student.full_name }}{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center pt-3">
+        <div>
+            <span class="badge bg-secondary me-2">{{ student.student_id }}</span>
+            <span class="fw-bold">{{ student.full_name }}</span>
+            <span class="text-muted ms-2 small">{{ student.course }}{% if student.class_name %} | {{ student.class_name }}{% endif %}</span>
+        </div>
+        <div>
+            <span class="badge bg-primary">{{ records.total }} total records</span>
+            <a href="{{ url_for('students.list_students') }}" class="btn btn-outline-secondary btn-sm ms-2">
+                <i class="bi bi-arrow-left"></i> Back
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Schedule</th>
+                        <th>Check In</th>
+                        <th>Check Out</th>
+                        <th>Status</th>
+                        <th>Departure</th>
+                        <th>Confidence</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records.items %}
+                    <tr>
+                        <td>{{ r.date.strftime('%b %d, %Y') }}</td>
+                        <td>{% if r.schedule %}{{ r.schedule.subject }}<br><small class="text-muted">{{ r.schedule.start_time.strftime('%H:%M') }}-{{ r.schedule.end_time.strftime('%H:%M') }}</small>{% else %}<span class="text-muted">-</span>{% endif %}</td>
+                        <td>{{ r.check_in_time.strftime('%H:%M:%S') if r.check_in_time else '-' }}</td>
+                        <td>{{ r.check_out_time.strftime('%H:%M:%S') if r.check_out_time else '-' }}</td>
+                        <td>
+                            {% if r.status == 'Present' %}
+                            <span class="badge bg-success">Present</span>
+                            {% elif r.status == 'Late' %}
+                            <span class="badge bg-warning text-dark">Late</span>
+                            {% elif r.status == 'Waiting' %}
+                            <span class="badge bg-info">Waiting</span>
+                            {% elif r.status == 'Departed' %}
+                            <span class="badge bg-secondary">Departed</span>
+                            {% else %}
+                            <span class="badge bg-danger">{{ r.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{% if r.departure_status == 'Left Early' %}<span class="badge bg-info">Left Early</span>{% else %}<span class="text-muted">-</span>{% endif %}</td>
+                        <td>{{ r.confidence_score }}%</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            <i class="bi bi-inbox display-6"></i>
+                            <p class="mt-2">No attendance records for this student.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if records.pages > 1 %}
+        <nav>
+            <ul class="pagination justify-content-center">
+                {% for p in records.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p %}
+                    <li class="page-item {{ 'active' if p == records.page }}">
+                        <a class="page-link" href="{{ url_for('students.attendance_log', student_id_param=student.id, page=p) }}">{{ p }}</a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

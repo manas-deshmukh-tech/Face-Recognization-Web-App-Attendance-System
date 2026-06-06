@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Attendance Records{% endblock %}
+{% block page_title %}Attendance Records{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3 align-items-end">
+            <div class="col-auto">
+                <label class="form-label small">Date</label>
+                <input type="date" name="date" class="form-control" value="{{ filter_date.isoformat() }}">
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Filter</button>
+                <a href="{{ url_for('attendance.records') }}" class="btn btn-outline-secondary">Today</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 pt-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="bi bi-journal-check me-2"></i> Records for {{ filter_date.strftime('%B %d, %Y') }}</h6>
+        <span class="badge bg-primary">{{ records|length }} records</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Name</th>
+                        <th>Check In</th>
+                        <th>Check Out</th>
+                        <th>Status</th>
+                        <th>Departure</th>
+                        <th>Confidence</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ r.student.student_id }}</span></td>
+                        <td class="fw-semibold">{{ r.student.full_name }}</td>
+                        <td>{{ r.check_in_time.strftime('%H:%M:%S') if r.check_in_time else '-' }}</td>
+                        <td>{{ r.check_out_time.strftime('%H:%M:%S') if r.check_out_time else '-' }}</td>
+                        <td>
+                            {% if r.status == 'Present' %}
+                            <span class="badge bg-success">Present</span>
+                            {% elif r.status == 'Late' %}
+                            <span class="badge bg-warning text-dark">Late</span>
+                            {% elif r.status == 'Waiting' %}
+                            <span class="badge bg-info">Waiting</span>
+                            {% elif r.status == 'Departed' %}
+                            <span class="badge bg-secondary">Departed</span>
+                            {% else %}
+                            <span class="badge bg-danger">{{ r.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if r.departure_status == 'Left Early' %}
+                            <span class="badge bg-info">Left Early</span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ r.confidence_score }}%</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            <i class="bi bi-inbox display-6"></i>
+                            <p class="mt-2">No attendance records for this date.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

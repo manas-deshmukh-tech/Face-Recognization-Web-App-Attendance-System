@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Capture Faces{% endblock %}
+{% block page_title %}Capture Face Images: {{ student.full_name }}{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="video-container bg-dark rounded-3 d-flex align-items-center justify-content-center" style="min-height: 400px;">
+                    <video id="video" width="100%" autoplay muted playsinline style="display:none;"></video>
+                    <div id="placeholder" class="text-center text-white-50">
+                        <i class="bi bi-webcam display-1"></i>
+                        <p class="mt-2">Click "Start Camera" to begin</p>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <button id="startCamera" class="btn btn-primary">
+                        <i class="bi bi-camera-video"></i> Start Camera
+                    </button>
+                    <button id="captureBtn" class="btn btn-success" disabled>
+                        <i class="bi bi-camera"></i> Capture Face (SPACE)
+                    </button>
+                    <button id="stopCamera" class="btn btn-danger" disabled>
+                        <i class="bi bi-stop-circle"></i> Stop
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <h6 class="fw-bold">Captured Images</h6>
+                <div id="capturesContainer" class="row g-2">
+                    <div class="col-12 text-center text-muted py-5">
+                        <i class="bi bi-images display-3"></i>
+                        <p class="mt-2">No images captured yet</p>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="progress mb-2" style="height: 8px;">
+                        <div id="progressBar" class="progress-bar progress-bar-striped" style="width: 0%"></div>
+                    </div>
+                    <p id="captureCount" class="small text-muted">0 / 5 captured</p>
+                </div>
+                <div id="captureStatus" class="small text-danger mb-2"></div>
+                <form id="encodingsForm" method="POST" action="{{ url_for('students.capture_faces', student_id_param=student.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="encodings" id="encodingsInput" value="">
+                    <button id="saveBtn" type="submit" class="btn btn-primary w-100" disabled>
+                        <i class="bi bi-save"></i> Save Face Encodings
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const studentId = {{ student.id }};
+const captures = [];
+const CAPTURE_TARGET = 5;
+
+const video = document.getElementById('video');
+const placeholder = document.getElementById('placeholder');
+const startBtn = document.getElementById('startCamera');
+const captureBtn = document.getElementById('captureBtn');
+const stopBtn = document.getElementById('stopCamera');
+const saveBtn = document.getElementById('saveBtn');
+const capturesContainer = document.getElementById('capturesContainer');
+const progressBar = document.getElementById('progressBar');
+const captureCount = document.getElementById('captureCount');
+const captureStatus = document.getElementById('captureStatus');
+const encodingsInput = document.getElementById('encodingsInput');
+
+let stream = null;
+let capturing = false;
+let isProcessing = false;
+let attemptCount = 0;
+const MAX_ATTEMPTS = 10;
+
+startBtn.addEventListener('click', async function() {
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+        video.srcObject = stream;
+        video.style.display = 'block';
+        placeholder.style.display = 'none';
+        startBtn.disabled = true;
+        captureBtn.disabled = false;
+        stopBtn.disabled = false;
+        capturing = true;
+        attemptCount = 0;
+        captureStatus.textContent = '';
+    } catch (err) {
+        alert('Could not access camera: ' + err.message);
+    }
+});
+
+stopBtn.addEventListener('click', function() {
+    stopCamera();
+});
+
+function stopCamera() {
+    if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+    }
+    video.style.display = 'none';
+    placeholder.style.display = 'block';
+    startBtn.disabled = false;
+    captureBtn.disabled = true;
+    stopBtn.disabled = true;
+    capturing = false;
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === ' ' && capturing && !isProcessing) {
+        e.preventDefault();
+        captureImage();
+    }
+});
+
+captureBtn.addEventListener('click', function() {
+    if (!isProcessing) captureImage();
+});
+
+function captureImage() {
+    if (!capturing || captures.length >= CAPTURE_TARGET || isProcessing) return;
+
+    attemptCount++;
+    isProcessing = true;
+    captureBtn.disabled = true;
+    captureStatus.textContent = 'Processing...';
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+    const imageData = canvas.toDataURL('image/jpeg', 0.8);
+
+    fetch('/students/api/extract-encoding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: imageData })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success && data.encoding) {
+            captures.push({
+                encoding: data.encoding,
+                image_path: '',
+                confidence: null
+            });
+            captureStatus.textContent = '';
+            updateCapturesUI();
+        } else {
+            captureStatus.textContent = data.error || 'No face detected. Try again.';
+            setTimeout(function() { captureStatus.textContent = ''; }, 2000);
+        }
+    })
+    .catch(function() {
+        captureStatus.textContent = 'Server error. Try again.';
+    })
+    .finally(function() {
+        isProcessing = false;
+        if (captures.length >= CAPTURE_TARGET) {
+            return;
+        }
+        if (attemptCount >= MAX_ATTEMPTS) {
+            captureBtn.disabled = true;
+            captureStatus.textContent = 'Too many failures. Ensure good lighting, face the camera directly, and click "Start Camera" to retry.';
+            captureStatus.className = 'small text-warning mb-2';
+        } else {
+            captureBtn.disabled = false;
+        }
+    });
+}
+
+function updateCapturesUI() {
+    const count = captures.length;
+    captureCount.textContent = count + ' / ' + CAPTURE_TARGET + ' captured';
+    progressBar.style.width = (count / CAPTURE_TARGET * 100) + '%';
+
+    capturesContainer.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+        const col = document.createElement('div');
+        col.className = 'col-4';
+        col.innerHTML = '<div class="border rounded p-1 text-center"><i class="bi bi-check-circle-fill text-success fs-2"></i><small class="d-block">Capture ' + (i+1) + '</small></div>';
+        capturesContainer.appendChild(col);
+    }
+
+    if (count >= CAPTURE_TARGET) {
+        captureBtn.disabled = true;
+        saveBtn.disabled = false;
+        encodingsInput.value = JSON.stringify(captures);
+        stopCamera();
+        captureStatus.textContent = 'All captures complete! Click "Save Face Encodings".';
+        captureStatus.className = 'small text-success mb-2';
+    }
+}
+</script>
+{% endblock %}

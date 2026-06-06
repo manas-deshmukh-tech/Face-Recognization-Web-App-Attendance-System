@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Create Schedule{% endblock %}
+{% block page_title %}Create New Schedule{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('schedules.create') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Subject <span class="text-danger">*</span></label>
+                    <input type="text" name="subject" class="form-control" placeholder="e.g. Mathematics 101" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Class</label>
+                    <input type="text" name="class_name" class="form-control" placeholder="e.g. CS-2024-A (leave empty for all)">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Date <span class="text-danger">*</span></label>
+                    <input type="date" name="schedule_date" class="form-control" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Start Time <span class="text-danger">*</span></label>
+                    <input type="time" name="start_time" class="form-control" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">End Time <span class="text-danger">*</span></label>
+                    <input type="time" name="end_time" class="form-control" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Late After (minutes) <span class="text-danger">*</span></label>
+                    <input type="number" name="late_threshold" class="form-control" value="15" min="0" max="120" required>
+                    <small class="text-muted">Minutes after start when "Late" begins</small>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Description</label>
+                    <textarea name="description" class="form-control" rows="2" placeholder="Optional notes"></textarea>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Select Expected Students</label>
+                    <select name="student_ids" class="form-select select2-multi" multiple style="width: 100%;">
+                        {% for s in students %}
+                        <option value="{{ s.id }}">{{ s.student_id }} — {{ s.full_name }} ({{ s.course }})</option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted">Leave empty to allow all active students</small>
+                </div>
+            </div>
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-calendar-check"></i> Create Schedule
+                </button>
+                <a href="{{ url_for('schedules.manage') }}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const dateInput = document.querySelector('input[name="schedule_date"]');
+    if (dateInput) {
+        dateInput.value = new Date().toISOString().split('T')[0];
+    }
+    $('.select2-multi').select2({
+        theme: 'bootstrap-5',
+        placeholder: 'Search and select students...',
+        allowClear: true
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Edit Student{% endblock %}
+{% block page_title %}Edit Student{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('students.edit', student_id_param=student.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Student ID</label>
+                    <input type="text" class="form-control" value="{{ student.student_id }}" disabled>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                    <input type="text" name="full_name" class="form-control" value="{{ student.full_name }}" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Email <span class="text-danger">*</span></label>
+                    <input type="email" name="email" class="form-control" value="{{ student.email }}" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Phone</label>
+                    <input type="text" name="phone" class="form-control" value="{{ student.phone or '' }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Course <span class="text-danger">*</span></label>
+                    <input type="text" name="course" class="form-control" value="{{ student.course }}" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Class</label>
+                    <input type="text" name="class_name" class="form-control" value="{{ student.class_name or '' }}">
+                </div>
+            </div>
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i> Update Student
+                </button>
+                <a href="{{ url_for('students.list_students') }}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

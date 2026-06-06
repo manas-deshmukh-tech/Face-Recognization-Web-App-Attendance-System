@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block page_title %}Student Management{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center pt-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-people-fill me-2"></i> All Students</h6>
+        <div>
+            <a href="{{ url_for('students.bulk_import') }}" class="btn btn-outline-secondary btn-sm me-2">
+                <i class="bi bi-upload"></i> Bulk Import
+            </a>
+            <a href="{{ url_for('students.register') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-person-plus"></i> Add Student
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle" id="studentsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Full Name</th>
+                        <th>Email</th>
+                        <th>Course</th>
+                        <th>Class</th>
+                        <th>Face Images</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in students %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ s.student_id }}</span></td>
+                        <td class="fw-semibold">{{ s.full_name }}</td>
+                        <td>{{ s.email }}</td>
+                        <td>{{ s.course }}</td>
+                        <td>{{ s.class_name or '-' }}</td>
+                        <td>
+                            {% if s.face_images_count > 0 %}
+                            <span class="badge bg-success"><i class="bi bi-check-circle"></i> {{ s.face_images_count }}</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-circle"></i> No faces</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('students.attendance_log', student_id_param=s.id) }}" class="btn btn-outline-success" title="Attendance History">
+                                    <i class="bi bi-journal-check"></i>
+                                </a>
+                                <a href="{{ url_for('students.capture_faces', student_id_param=s.id) }}" class="btn btn-outline-primary" title="Capture Faces">
+                                    <i class="bi bi-camera"></i>
+                                </a>
+                                <a href="{{ url_for('students.edit', student_id_param=s.id) }}" class="btn btn-outline-info" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{{ url_for('students.re_register_faces', student_id_param=s.id) }}" class="btn btn-outline-warning" title="Re-register Faces" onclick="return confirm('Clear all face data for {{ s.full_name }}?')">
+                                    <i class="bi bi-arrow-repeat"></i>
+                                </a>
+                                <a href="{{ url_for('students.delete', student_id_param=s.id) }}" class="btn btn-outline-danger" title="Deactivate" onclick="return confirm('Deactivate {{ s.full_name }}?')">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                            <small><a href="{{ url_for('students.attendance_log', student_id_param=s.id) }}" class="text-decoration-none text-success">View Log</a></small>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            <i class="bi bi-inbox display-6"></i>
+                            <p class="mt-2">No students registered yet.</p>
+                            <a href="{{ url_for('students.register') }}" class="btn btn-primary btn-sm">Add First Student</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    $('#studentsTable').DataTable ? $('#studentsTable').DataTable({ pageLength: 25 }) : null;
+});
+</script>
+{% endblock %}
